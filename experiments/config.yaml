@@ -1,0 +1,181 @@
+# RAG Metrics Analysis Configuration
+# Central configuration file for clean, reproducible analysis
+
+# Data Paths (relative to analysis directory)
+data:
+  results_dir: "../2-performance"  # Where sessions.json, CSVs, stages.jsonl live
+  output_dir: "../output"          # Where to save analysis outputs
+  sessions_file: "sessions.json"
+  stages_file: "stages.jsonl"
+  energy_pattern: "{device}-node-{node}.csv"  # Template for energy CSV names
+
+# Hardware Infrastructure
+hardware:
+  nodes:
+    - embedding  # BGE-M3 embeddings node
+    - LLM       # LLM generation node
+    - milvus     # Milvus vector database node
+  devices:
+    - cpu
+    - gpu
+
+# Stage-to-node mapping (which node runs each pipeline stage)
+stage_node_map:
+  embedding: embedding        # BGE-M3 on embedding node
+  prompt_augmenting: llm     # HyDE uses LLM on vllm node
+  retrieval_db: milvus        # Milvus vector retrieval
+  rerank: embedding           # Cross-encoder reranking on embedding node
+  generation: llm            # LLM generation on vllm node
+
+# Configuration Mapping
+# Maps (hyde, reranking, search_type) tuples to config IDs
+# Used for automatic config_id assignment from sessions.json config dict
+configs:
+  C0:
+    hyde: false
+    reranking: false
+    search_type: dense
+    label: "Baseline"
+    description: "Baseline - dense search only"
+  C1:
+    hyde: true
+    reranking: false
+    search_type: dense
+    label: "+ HyDE"
+    description: "Dense search with HyDE query augmentation"
+  C2:
+    hyde: false
+    reranking: true
+    search_type: dense
+    label: "+ Reranking"
+    description: "Dense search with cross-encoder reranking"
+  C3:
+    hyde: false
+    reranking: false
+    search_type: hybrid
+    label: "+ Hybrid"
+    description: "Hybrid search (dense + sparse BM25)"
+  C4:
+    hyde: true
+    reranking: true
+    search_type: dense
+    label: "HyDE + Reranking"
+    description: "Dense search with HyDE and reranking"
+  C5:
+    hyde: true
+    reranking: false
+    search_type: hybrid
+    label: "HyDE + Hybrid"
+    description: "Hybrid search with HyDE query augmentation"
+  C6:
+    hyde: false
+    reranking: true
+    search_type: hybrid
+    label: "Hybrid + Reranking"
+    description: "Hybrid search with cross-encoder reranking"
+  C7:
+    hyde: true
+    reranking: true
+    search_type: hybrid
+    label: "Full pipeline"
+    description: "All enhancements (HyDE + Hybrid + Reranking)"
+
+# Color Schemes (consistent across ALL plots)
+# Principle: Same color = same entity across all visualizations
+colors:
+  # Node colors (hardware components)
+  nodes:
+    embedding: "#1971c2"  # Blue - data processing
+    llm: "#c2255c"       # Red - generation/inference
+    milvus: "#f08c00"     # Orange - database/retrieval
+
+  # Device colors (hardware type)
+  devices:
+    cpu: "#95a5a6"        # Gray - commodity hardware
+    gpu: "#f39c12"        # Orange - specialized hardware
+
+  configs:
+    C0: "#f783ac"         # Pink — baseline (no components)
+    C1: "#38d9a9"         # Teal — HyDE
+    C2: "#ff8787"         # Coral — Reranking
+    C3: "#4dabf7"         # Light blue — Hybrid Search
+    C4: "#9775fa"         # Purple — HyDE + Reranking (blue + coral)
+    C5: "#ffa94d"         # Orange — HyDE + Hybrid (blue + green)
+    C6: "#d2bab0"         # Warm beige — Hybrid + Reranking (green + coral)
+    C7: "#da77f2"         # Violet — Full pipeline (all three)
+
+  # Query type colors
+  query_types:
+    nq: "#3498db"           # Blue - Natural Questions (factoid)
+    hotpotqa: "#e74c3c"     # Red - HotpotQA (multi-hop reasoning)
+    fever: "#2ecc71"        # Green - FEVER (fact verification)
+    bridge: "#5b8def"       # Blue - Bridge (multi-hop)
+    comparison: "#e8873a"   # Orange - Comparison
+    default: "#95a5a6"      # Gray fallback
+
+  # Pipeline stage colors (grouped by node: blue=embedding, red=vllm, orange=milvus)
+  stages:
+    embedding: "#85c1e9"          # Light blue (embedding node)
+    rerank: "#2874a6"             # Dark blue (embedding node)
+    prompt_augmenting: "#f1948a"  # Light red/coral (vllm node - HyDE)
+    generation: "#c0392b"         # Dark red (vllm node)
+    retrieval_db: "#e67e22"       # Orange (milvus node)
+
+# Plot Settings
+plotting:
+  dpi: 300  # High resolution for thesis
+  style: "seaborn-v0_8-whitegrid"
+  figure_format: "png"
+
+  # Default figure sizes (width, height in inches)
+  figsize:
+    single: [8, 6]
+    double: [14, 6]
+    triple: [18, 5]
+    grid_2x2: [12, 10]
+
+  # Error bar styling
+  error_bars:
+    capsize: 4
+    linewidth: 1.5
+    alpha: 0.7
+    color: "black"
+
+  # Confidence interval level
+  confidence_level: 0.95
+
+  # Grid styling
+  grid:
+    alpha: 0.3
+    linestyle: "-"
+
+  # Legend settings
+  legend:
+    frameon: true
+    framealpha: 0.9
+    loc: "best"
+
+# Statistics Settings
+statistics:
+  confidence_level: 0.95
+  min_samples: 2  # Minimum samples for valid CI computation
+  use_t_distribution: true  # Use t-dist for small samples (n<30)
+
+# Unit Conversions
+units:
+  cpu_energy_factor: 1000000  # µJ to J (1e6)
+  gpu_energy_factor: 1000     # mJ to J (1e3)
+  time_ms_to_s: 1000.0        # ms to s
+  energy_j_to_wh: 3600.0      # J to Wh
+
+# Reproducibility
+reproducibility:
+  random_seed: 42
+  archive_config: true  # Copy this config to output_dir
+
+# Logging
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  log_to_file: true
+  log_filename_pattern: "run_{timestamp}.log"
